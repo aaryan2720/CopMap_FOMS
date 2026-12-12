@@ -120,12 +120,12 @@ flowchart LR
 ```mermaid
 stateDiagram-v2
     [*] --> SUBMITTED: Requester submits issue
-    SUBMITTED --> TRIAGED: Planner reviews & sets priority/SLA
+    SUBMITTED --> TRIAGED: Planner sets priority and SLA
     TRIAGED --> APPROVED: Validated for field action
-    TRIAGED --> REJECTED: Duplicate / Invalid / Out of scope
-    APPROVED --> IN_EXECUTION: Work Order(s) created
+    TRIAGED --> REJECTED: Duplicate or invalid
+    APPROVED --> IN_EXECUTION: Work Orders created
     IN_EXECUTION --> RESOLVED: All linked Work Orders verified
-    RESOLVED --> CLOSED: Requester/System closes
+    RESOLVED --> CLOSED: Requester or system closes
     REJECTED --> [*]
     CLOSED --> [*]
 ```
@@ -135,11 +135,11 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> CREATED: Generated from Approved Request
-    CREATED --> ASSIGNED: Technician locked & assigned
+    CREATED --> ASSIGNED: Technician locked and assigned
     ASSIGNED --> IN_PROGRESS: Technician checks in on site
-    ASSIGNED --> CREATED: Technician rejects / Reassigned
+    ASSIGNED --> CREATED: Technician rejected or reassigned
     IN_PROGRESS --> PENDING_VERIFICATION: Technician submits completion notes
-    IN_PROGRESS --> ON_HOLD: Blocked (parts/weather/access)
+    IN_PROGRESS --> ON_HOLD: Blocked by parts or weather
     ON_HOLD --> IN_PROGRESS: Blocker cleared
     PENDING_VERIFICATION --> VERIFIED_CLOSED: Supervisor approves
     PENDING_VERIFICATION --> REOPENED: Failed inspection
@@ -194,7 +194,7 @@ erDiagram
     TEAMS_DEPARTMENTS ||--o{ USERS : "belongs to"
     TEAMS_DEPARTMENTS ||--o{ SERVICE_REQUESTS : "routed to"
 
-    USERS ||--o{ SERVICE_REQUESTS : "creates / triages"
+    USERS ||--o{ SERVICE_REQUESTS : "creates or triages"
     SERVICE_REQUESTS ||--o{ WORK_ORDERS : "spawns"
 
     WORK_ORDERS ||--o{ TECHNICIAN_ASSIGNMENTS : "assigned via"
@@ -206,7 +206,7 @@ erDiagram
 
     USERS {
         uuid id PK
-        string email UK
+        string email "unique"
         string full_name
         string role
         uuid department_id FK
@@ -215,19 +215,19 @@ erDiagram
     }
     TEAMS_DEPARTMENTS {
         uuid id PK
-        string name UK
+        string name "unique"
         string code
     }
     SERVICE_ZONES {
         uuid id PK
         string name
-        string region_code UK
+        string region_code "unique"
         decimal center_lat
         decimal center_lng
     }
     SERVICE_REQUESTS {
         uuid id PK
-        string request_number UK
+        string request_number "unique"
         string title
         string description
         string priority
@@ -239,7 +239,7 @@ erDiagram
     }
     WORK_ORDERS {
         uuid id PK
-        string work_order_number UK
+        string work_order_number "unique"
         uuid service_request_id FK
         uuid zone_id FK
         string status
