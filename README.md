@@ -50,7 +50,7 @@ Field Operations Management bridges **what needs to be fixed** (Service Request 
 
 ### Architectural Choice: Modular Monolith (Spring Modulith) → Microservices Path
 Instead of prematurely splitting into 6 separate deployables (which adds network latency and operational overhead), the backend is built as a **Modular Monolith** using **Spring Modulith** principles:
-* Each domain lives in its own isolated package (`iam`, `requests`, `operations`, `notifications`, `audit`) with **strict module boundaries** verified by automated architecture tests.
+* Each domain lives in its own isolated package (`iam`, `requests`, `operations`, `notifications`, `audit`, `documents`) with **strict module boundaries** verified by automated architecture tests.
 * Modules **never** query another module's repositories directly. They communicate via:
   1. **Public Module APIs** (explicit interfaces for synchronous lookups), and
   2. **Asynchronous Domain Events** (e.g., `WorkOrderAssignedEvent`, `WorkOrderStatusChangedEvent`, `SlaBreachDetectedEvent`).
@@ -74,18 +74,19 @@ flowchart LR
         OPS["Work Orders & Dispatch Module"]
         NOTIF["Alerts & Notifications Module"]
         AUDIT["Audit & Activity Log Module"]
-        PDF["Report / PDF Module (Designed)"]
+        PDF["Documents / PDF Module"]
 
-        REQ -->|Domain Event| OPS
+        REQ -->|ServiceRequestPort| OPS
         OPS -->|Domain Event| NOTIF
         OPS -->|Domain Event| AUDIT
         REQ -->|Domain Event| AUDIT
-        OPS -->|Domain Event| PDF
+        OPS -->|WorkOrderPort| PDF
     end
 
     GW --> IAM
     GW --> REQ
     GW --> OPS
+    GW --> PDF
 
     ModularMonolith --> PG[("PostgreSQL (Primary DB)")]
     ModularMonolith --> RD[("Redis (Locks, Cache, Pub/Sub, SLA ZSET)")]
