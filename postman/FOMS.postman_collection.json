@@ -1,0 +1,258 @@
+{
+  "info": {
+    "name": "CopMap FOMS - End-to-End Flow",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "End-to-end Field Operations Management System workflow: Auth -> Service Request -> Triage -> Work Order -> Redis-Locked Assignment -> Field Execution (with Idempotency-Key) -> Verification -> Audit Trail."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "zoneId", "value": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" },
+    { "key": "departmentId", "value": "11111111-1111-1111-1111-111111111111" },
+    { "key": "technicianId", "value": "00000000-0000-0000-0000-000000000003" },
+    { "key": "jwt_token", "value": "" },
+    { "key": "service_request_id", "value": "" },
+    { "key": "work_order_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth - Requester Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('jwt_token', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/auth/token",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"requester@copmap.in\"\n}"
+        }
+      }
+    },
+    {
+      "name": "2. Create Service Request",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('service_request_id', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/service-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Transformer Oil Leak at Sector 14 Substation\",\n  \"description\": \"Routine patrol spotted oil seepage on primary transformer T-02.\",\n  \"priority\": \"HIGH\",\n  \"zoneId\": \"{{zoneId}}\",\n  \"departmentId\": \"{{departmentId}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "3. Auth - Operations Manager Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('jwt_token', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/auth/token",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"planner@copmap.in\"\n}"
+        }
+      }
+    },
+    {
+      "name": "4. Triage & Approve Service Request",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/service-requests/{{service_request_id}}/triage",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"priority\": \"CRITICAL\",\n  \"status\": \"APPROVED\",\n  \"slaHours\": 2\n}"
+        }
+      }
+    },
+    {
+      "name": "5. Create Work Order",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('work_order_id', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/work-orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"serviceRequestId\": \"{{service_request_id}}\",\n  \"checklist\": \"[\\\"Isolate feeder\\\", \\\"Inspect gasket\\\", \\\"Top up dielectric oil\\\"]\"\n}"
+        }
+      }
+    },
+    {
+      "name": "6. Assign Field Technician (Redis Lock)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/work-orders/{{work_order_id}}/assign",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"technicianId\": \"{{technicianId}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "7. Auth - Field Technician Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('jwt_token', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/auth/token",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"tech1@copmap.in\"\n}"
+        }
+      }
+    },
+    {
+      "name": "8. Technician - Start Work Order",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/work-orders/{{work_order_id}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"IN_PROGRESS\",\n  \"notes\": \"Arrived on site, isolated feeder.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "9. Technician - Complete Work Order (Idempotent)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+          { "key": "Idempotency-Key", "value": "tech-complete-001" }
+        ],
+        "url": "{{baseUrl}}/api/v1/work-orders/{{work_order_id}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"PENDING_VERIFICATION\",\n  \"notes\": \"Gasket replaced and oil topped up. Ready for inspection.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "10. Auth - Regional Supervisor Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('jwt_token', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/auth/token",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"supervisor@copmap.in\"\n}"
+        }
+      }
+    },
+    {
+      "name": "11. Supervisor - Verify & Close Work Order",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/work-orders/{{work_order_id}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"VERIFIED_CLOSED\",\n  \"notes\": \"Inspection passed.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "12. View Work Order Audit Trail",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/audit-trail/WORK_ORDER/{{work_order_id}}"
+      }
+    },
+    {
+      "name": "13. Download Work Order PDF Report",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/work-orders/{{work_order_id}}/report"
+      }
+    }
+  ]
+}

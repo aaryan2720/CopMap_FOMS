@@ -298,9 +298,9 @@ All endpoints return consistent JSON envelopes and **RFC 7807 `ProblemDetail`** 
 | `POST` | `/api/v1/work-orders` | Planner, Supervisor | Convert approved request into Work Order |
 | `POST` | `/api/v1/work-orders/{id}/assign` | Planner, Supervisor | Assign technician (uses Redis distributed lock) |
 | `PATCH` | `/api/v1/work-orders/{id}/status` | Technician, Supervisor | Transition state (`Idempotency-Key` supported) |
-| `GET` | `/api/v1/work-orders/{id}/audit-trail` | Planner, Supervisor | Chronological status & activity history |
+| `GET` | `/api/v1/audit-trail/{entityType}/{entityId}` | Planner, Supervisor | Chronological status & activity history (`WORK_ORDER` / `SERVICE_REQUEST`) |
 | `GET` | `/api/v1/stream/operations?zoneId=` | Planner, Supervisor | Live SSE stream for status & SLA alerts |
-| `GET` | `/api/v1/work-orders/{id}/report` | Planner, Supervisor | *(Designed)* Download generated PDF report |
+| `GET` | `/api/v1/work-orders/{id}/report` | Planner, Supervisor | Download generated Work Order PDF report (`application/pdf`) |
 
 ---
 
@@ -308,15 +308,16 @@ All endpoints return consistent JSON envelopes and **RFC 7807 `ProblemDetail`** 
 
 | Component | Status | Notes |
 | :--- | :---: | :--- |
-| **System Architecture, RBAC, ERD & Diagrams** | ✅ Designed | Full coverage in this README |
-| **Spring Modulith Core (`requests`, `operations`, `audit`, `notifications`)** | 🚧 Planned | Clean end-to-end flow with ArchUnit boundary tests |
-| **PostgreSQL + Flyway Migrations** | 🚧 Planned | Full 8-table schema |
-| **Redis (Distributed Lock, Idempotency, Availability, Pub/Sub)** | 🚧 Planned | Real operational usage, not just basic caching |
-| **SSE Live Operations Stream** | 🚧 Planned | Real-time status & alert push |
-| **Docker & `docker-compose.yml`** | 🚧 Planned | One-command startup (`App + Postgres + Redis`) |
-| **Postman Collection** | 🚧 Planned | Pre-configured environment & end-to-end requests |
-| **PDF Generation Worker** | ⏭️ Skipped | Designed in architecture; mocked/stubbed endpoint to keep focus on core workflow |
-| **External WhatsApp / FCM Gateways** | ⏭️ Skipped | Simulated via structured async notification log channel |
+| **System Architecture, RBAC, ERD & Diagrams** | ✅ Implemented | Full coverage in this README |
+| **Spring Modulith Core (`iam`, `requests`, `operations`, `audit`, `notifications`, `documents`)** | ✅ Implemented | Clean end-to-end flow with `ModularityTests` boundary verification |
+| **PostgreSQL + Flyway Migrations** | ✅ Implemented | Full 8-table schema (`V1__init_schema.sql`) + seeded demo users/zones (`V2__seed_demo_data.sql`) |
+| **Redis (Distributed Lock, Idempotency, Availability, SLA ZSET, Pub/Sub)** | ✅ Implemented | Real operational usage, including scheduled SLA breach escalation |
+| **SSE Live Operations Stream** | ✅ Implemented | Real-time status & alert push (`GET /api/v1/stream/operations`) |
+| **PDF Report Generation** | ✅ Implemented | OpenPDF report endpoint (`GET /api/v1/work-orders/{id}/report`) |
+| **Automated Tests** | ✅ Implemented | `ModularityTests`, `WorkOrderStateMachineTest`, `EndToEndFlowIntegrationTest` |
+| **Docker & `docker-compose.yml`** | ✅ Implemented | One-command startup (`App + Postgres + Redis`) |
+| **Postman Collection** | ✅ Implemented | `postman/FOMS.postman_collection.json` with automated variable chaining |
+| **External WhatsApp / FCM Gateways** | ⏭️ Skipped | Simulated via structured async `[MOCK-WHATSAPP/FCM]` notification log channel |
 
 ---
 
@@ -328,8 +329,18 @@ All endpoints return consistent JSON envelopes and **RFC 7807 `ProblemDetail`** 
 
 ---
 
-## 9. Running with Docker *(Coming in Implementation Phase)*
+## 9. Running with Docker & Testing
 
+### Start the Full Stack (App + PostgreSQL + Redis)
 ```bash
 docker compose up --build
 ```
+The API will be available at `http://localhost:8080` (health check: `GET /actuator/health`). Flyway automatically creates all 8 tables and seeds demo users, departments, and operational zones on startup.
+
+### Run Tests Locally (Maven + H2)
+```bash
+mvn test -Dspring.profiles.active=test
+```
+
+### Import Postman Collection
+Import `postman/FOMS.postman_collection.json` into Postman and run requests `1` through `12` in order—JWT tokens, `service_request_id`, and `work_order_id` are automatically captured in collection variables.

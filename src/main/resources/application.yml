@@ -1,0 +1,35 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: foms-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/foms}
+    username: ${SPRING_DATASOURCE_USERNAME:foms}
+    password: ${SPRING_DATASOURCE_PASSWORD:foms_secret_password}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+
+foms:
+  security:
+    jwt-secret: ${FOMS_JWT_SECRET:Y29wbWFwLWZvbXMtZGVtby1qd3Qtc2VjcmV0LWtleS0yNTYtYml0cy1sb25n}
+    jwt-expiration-ms: 86400000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

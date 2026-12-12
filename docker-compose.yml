@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: foms-postgres
+    environment:
+      POSTGRES_DB: foms
+      POSTGRES_USER: foms
+      POSTGRES_PASSWORD: foms_secret_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - foms_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U foms -d foms"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: foms-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: foms-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/foms
+      SPRING_DATASOURCE_USERNAME: foms
+      SPRING_DATASOURCE_PASSWORD: foms_secret_password
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      FOMS_JWT_SECRET: ${FOMS_JWT_SECRET:-Y29wbWFwLWZvbXMtZGVtby1qd3Qtc2VjcmV0LWtleS0yNTYtYml0cy1sb25n}
+    ports:
+      - "8080:8080"
+
+volumes:
+  foms_pg_data:
